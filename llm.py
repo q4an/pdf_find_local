@@ -26,9 +26,9 @@ Write {n} different search queries that find passages related to this query. Mix
 2. two or three DIFFERENT but closely related concepts, theorems, methods or equations that a textbook
    would discuss near it (not spelling variants of the query),
 3. one broader and one narrower technical term.
-Example, query "heat equation": "diffusion equation", "Fourier series solution", "separation of variables",
-"maximum principle", "Green's function", "parabolic PDE", "initial boundary value problem", "Laplace operator".
-Rules: 2 to 5 words each, no sentences, no explanations, never just rephrase or re-spell the query,
+Format example for the unrelated query "matrix rank" (copy the style, never its words): "rank-nullity theorem", "row reduction", "null space", "linear independence",
+"column space", "Gaussian elimination", "dimension of a vector space", "singular value decomposition".
+Rules: every item must be about "{query}", not about the example. 2 to 5 words each, no sentences, no explanations, never just rephrase or re-spell the query,
 at least {half} of them in English."""
 
 SCHEMA = {"type": "object", "properties": {"queries": {"type": "array", "items": {"type": "string"}}},
@@ -53,11 +53,14 @@ def expand_query(query, n=8, use_cache=True):
     try:
         r = requests.post(f"{url}/api/chat", timeout=180, json={
             "model": model, "stream": False, "format": SCHEMA, "keep_alive": "5m",
-            "options": {"temperature": 0.2},
+            "options": {"temperature": 0.2, "num_predict": 300},  # cap: a runaway list must not hang the search
             "messages": [{"role": "user", "content": PROMPT.format(query=query, n=n, half=max(1, n // 2))}],
         })
         r.raise_for_status()
         raw = json.loads(r.json()["message"]["content"]).get("queries", [])
+    except requests.Timeout:
+        print("[expand] LLM took too long (>180 s). Using the plain query.", file=sys.stderr)
+        return []
     except requests.ConnectionError:
         print(f"[expand] Ollama is not running at {url} (start it: `ollama serve`). Using the plain query.",
               file=sys.stderr)
