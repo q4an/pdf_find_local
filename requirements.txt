@@ -1,0 +1,5 @@
+numpy
+pymupdf
+requests
+fastembed
+# optional, only for ocr.py: easyocr
